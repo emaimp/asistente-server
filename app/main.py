@@ -1,9 +1,9 @@
 import os
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from app.core.cleanup import cleanup_temp_files
-from app.api.routers import stt, tts, ask, status
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.cleanup import cleanup_temp_files
+from app.api.routers import stt, tts, ask, status, model
 
 # Crear directorio para archivos temporales si no existe
 os.makedirs("app/temp", exist_ok=True)
@@ -25,7 +25,8 @@ app.add_middleware(
 app.include_router(stt.router, prefix="/api/stt", tags=["speech-to-text"])
 app.include_router(tts.router, prefix="/api/tts", tags=["text-to-speech"])
 app.include_router(ask.router, prefix="/api/ask", tags=["ask-from-audio"])
-app.include_router(status.router, tags=["status"])
+app.include_router(model.router, prefix="/api/model", tags=["update-model"])
+app.include_router(status.router, prefix="/api/status", tags=["connection-status"])
 
 # Servir archivos temporales de audio
 app.mount("/temp", StaticFiles(directory="app/temp"), name="temp")

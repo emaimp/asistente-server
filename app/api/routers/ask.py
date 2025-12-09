@@ -1,6 +1,7 @@
 import os
 import time
 import uuid
+from . import model as model_router
 from app.services.ollama import ask_question
 from app.services.kokoro import generate_audio
 from app.services.whisper import transcribe_audio
@@ -12,7 +13,10 @@ router = APIRouter()
 conversation_history = {}
 
 @router.post("/")
-async def ask_from_audio(file: UploadFile = File(...), session_id: str = Form(None)):
+async def ask_from_audio(
+    file: UploadFile = File(...),
+    session_id: str = Form(None)
+    ):
     try:
         # Generar session_id si no se proporciona
         if not session_id:
@@ -35,8 +39,8 @@ async def ask_from_audio(file: UploadFile = File(...), session_id: str = Form(No
         if len(conversation_history[session_id]) > 20:
             conversation_history[session_id] = conversation_history[session_id][-20:]
 
-        # Utiliza el historial completo para la pregunta
-        answer = ask_question(conversation_history[session_id])
+        # Utiliza el historial completo para la pregunta y el modelo global
+        answer = ask_question(conversation_history[session_id], model_router.active_model)
         print(f"Respuesta obtenida: {answer}")
 
         # Agregar la respuesta del asistente al historial
@@ -53,7 +57,13 @@ async def ask_from_audio(file: UploadFile = File(...), session_id: str = Form(No
         filepath = os.path.join("app", "temp", filename)
         with open(filepath, "wb") as f:
             f.write(audio_bytes)
-        return {"question": text, "answer": answer, "audio_url": f"/temp/{filename}", "audio_format": "wav", "session_id": session_id}
+        return {
+            "question": text,
+            "answer": answer,
+            "audio_url": f"/temp/{filename}",
+            "audio_format": "wav",
+            "session_id": session_id
+            }
 
     except Exception as e:
         print(f"Excepción ocurrida: {e}")

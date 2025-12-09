@@ -30,6 +30,6 @@ def cleanup_temp_files(max_age_hours: int = 1) -> None:
                 continue
     
     if deleted_count > 0:
-        print(f"Limpieza completada: {deleted_count} archivos temporales eliminados")
+        print(f"{deleted_count} archivos temporales eliminados.")
     else:
-        print("No se encontraron archivos temporales para eliminar")
+        print("Sin archivos temporales.")

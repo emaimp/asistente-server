@@ -2,9 +2,10 @@ import os
 import time
 import uuid
 from pydantic import BaseModel
+from . import model as model_router
 from fastapi import APIRouter, HTTPException
-from app.services.kokoro import generate_audio
 from app.services.ollama import ask_question
+from app.services.kokoro import generate_audio
 
 class TTSRequest(BaseModel):
     text: str
@@ -36,8 +37,8 @@ async def generate(request: TTSRequest):
         if len(conversation_history[session_id]) > 20:
             conversation_history[session_id] = conversation_history[session_id][-20:]
 
-        # Utiliza el historial completo para la pregunta
-        answer = ask_question(conversation_history[session_id])
+        # Utiliza el historial completo para la pregunta y el modelo global
+        answer = ask_question(conversation_history[session_id], model_router.active_model)
 
         # Agregar la respuesta del asistente al historial
         conversation_history[session_id].append({
@@ -54,6 +55,13 @@ async def generate(request: TTSRequest):
         with open(filepath, "wb") as f:
             f.write(audio_bytes)
 
-        return {"input_text": request.text, "answer": answer, "audio_url": f"/temp/{filename}", "audio_format": "wav", "session_id": session_id}
+        return {
+            "input_text": request.text,
+            "answer": answer,
+            "audio_url": f"/temp/{filename}",
+            "audio_format": "wav",
+            "session_id": session_id
+            }
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
