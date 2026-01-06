@@ -1,4 +1,4 @@
-from app.services.whisper import transcribe_audio
+from app.services.ai.whisper import transcribe_audio
 from fastapi import APIRouter, UploadFile, File, HTTPException
 
 router = APIRouter()
