@@ -3,7 +3,7 @@ import whisper
 import tempfile
 
 # Cargar el modelo una vez (tiny, base, small, medium, large)
-model = whisper.load_model("small")
+model = whisper.load_model("medium")
 
 async def transcribe_audio(file):
     print(f"\n🚀 Iniciando reconocimiento de audio.\n")

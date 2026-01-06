@@ -24,12 +24,11 @@ def cleanup_temp_files(max_age_hours: int = 1) -> None:
                     if current_time - timestamp > max_age_seconds:
                         os.remove(filepath)
                         deleted_count += 1
-                        print(f"Archivo temporal eliminado: {filename}")
             except (ValueError, IndexError, OSError) as e:
-                print(f"Error procesando archivo {filename}: {e}")
+                print(f"Procesando {filename} error: {e}")
                 continue
     
     if deleted_count > 0:
         print(f"{deleted_count} archivos temporales eliminados.")
     else:
-        print("Sin archivos temporales.")
+        print("No se eliminaron archivos temporales.")

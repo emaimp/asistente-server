@@ -3,13 +3,14 @@ import time
 import uuid
 from pydantic import BaseModel
 from . import model as model_router
+from . import voice as voice_router
+from . import language as language_router
 from fastapi import APIRouter, HTTPException
 from app.services.ollama import ask_question
 from app.services.kokoro import generate_audio
 
 class TTSRequest(BaseModel):
     text: str
-    voice: str = "ef_dora"
     session_id: str = None
 
 # Almacenamiento en memoria para historial de conversaciones
@@ -38,16 +39,20 @@ async def generate(request: TTSRequest):
             conversation_history[session_id] = conversation_history[session_id][-20:]
 
         # Utiliza el historial completo para la pregunta y el modelo global
-        answer = ask_question(conversation_history[session_id], model_router.active_model)
+        result = ask_question(conversation_history[session_id], model_router.active_model)
+        raw_answer = result['raw']
+        cleaned_answer = result['cleaned']
+        print(f"Respuesta (cruda): {raw_answer}")
+        print(f"Respuesta (limpia): {cleaned_answer}")
 
-        # Agregar la respuesta del asistente al historial
+        # Agregar la respuesta del asistente al historial (usando la limpia)
         conversation_history[session_id].append({
             'role': 'assistant',
-            'content': answer,
+            'content': cleaned_answer,
         })
 
-        # Generar audio a partir de la respuesta
-        audio_bytes = await generate_audio(answer, request.voice)
+        # Generar audio a partir de la respuesta limpia
+        audio_bytes = await generate_audio(cleaned_answer, voice_router.active_voice, language_router.active_language)
 
         # Guardar audio en archivo temporal
         filename = f"audio_{int(time.time())}_{uuid.uuid4().hex[:8]}.wav"
@@ -57,7 +62,8 @@ async def generate(request: TTSRequest):
 
         return {
             "input_text": request.text,
-            "answer": answer,
+            "raw_answer": raw_answer,
+            "answer": cleaned_answer,
             "audio_url": f"/temp/{filename}",
             "audio_format": "wav",
             "session_id": session_id
