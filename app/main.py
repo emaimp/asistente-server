@@ -1,32 +1,27 @@
-import os
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.cleanup import cleanup_temp_files
-from app.api.routers import ask, status, model, voice, language
+from contextlib import asynccontextmanager
+from app import routers
+from app.db import init_db
 
-# Crear directorio para archivos temporales si no existe
-os.makedirs("app/temp", exist_ok=True)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        await init_db()
+        print("Application started successfully.")
+        yield
+    except Exception as e:
+        print(f"Error during startup: {e}")
+        yield
 
-# Limpiar archivos temporales antiguos al iniciar la aplicación
-cleanup_temp_files(max_age_hours=1)
+app = FastAPI(lifespan=lifespan)
 
-app = FastAPI(title="AI Audio API")
-
-# Configuración CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Permite todos los orígenes en desarrollo
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.include_router(ask.router, prefix="/api/ask", tags=["ask-from-audio/text"])
-app.include_router(model.router, prefix="/api/model", tags=["update-model"])
-app.include_router(voice.router, prefix="/api/voice", tags=["update-voice"])
-app.include_router(language.router, prefix="/api/language", tags=["update-language"])
-app.include_router(status.router, prefix="/api/status", tags=["connection-status"])
-
-# Servir archivos temporales de audio
-app.mount("/temp", StaticFiles(directory="app/temp"), name="temp")
+app.include_router(routers.chat.router, prefix="/api/chat", tags=["chat"])
