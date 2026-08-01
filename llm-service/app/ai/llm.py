@@ -2,6 +2,7 @@ import re
 import torch
 from pathlib import Path
 from transformers import AutoProcessor, AutoModelForMultimodalLM
+from app.core import settings
 
 MAX_TOKENS = 768
 MAX_CONTEXT_TOKENS = 4096
@@ -49,19 +50,8 @@ def _load_model(model_id: str):
 def ask_question(messages: list, model_id: str) -> dict:
     processor, model = _load_model(model_id)
 
-    system_messages = [m for m in messages if m['role'] == 'system']
-    if not system_messages:
-        messages.insert(0, {"role": "system", "content": ""})
-
-    if processor.chat_template is None:
-        processor.chat_template = (
-            "{% for message in messages %}"
-            "{% if message['role'] == 'system' %}<|system|>\n{{ message['content'] }}\n"
-            "{% elif message['role'] == 'user' %}<|user|>\n{{ message['content'] }}\n"
-            "{% elif message['role'] == 'assistant' %}<|assistant|>\n{{ message['content'] }}\n"
-            "{% endif %}"
-            "{% endfor %}<|assistant|>\n"
-        )
+    if not any(m['role'] == 'system' for m in messages) and settings.system_prompt:
+        messages.insert(0, {"role": "system", "content": settings.system_prompt})
 
     messages = _truncate_messages(messages, processor)
 
@@ -77,16 +67,16 @@ def ask_question(messages: list, model_id: str) -> dict:
 
     with torch.inference_mode():
         try:
-            outputs = model.generate(**inputs, max_tokens=MAX_TOKENS)
+            outputs = model.generate(**inputs, max_new_tokens=MAX_TOKENS)
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             raise RuntimeError("CUDA out of memory. Reduce conversation context and try again.")
-    response = processor.decode(outputs[0][input_len:], skip_special_tokens=False)
+    response = processor.decode(outputs[0][input_len:], skip_special_tokens=True)
 
     try:
         result = processor.parse_response(response, prefix=inputs["input_ids"])
         if isinstance(result, dict):
-            cleaned = str(result.get('text', result))
+            cleaned = str(result.get('content', result))
         else:
             cleaned = str(result)
     except AttributeError:
