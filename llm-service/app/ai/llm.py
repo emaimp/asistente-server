@@ -3,6 +3,9 @@ import torch
 from pathlib import Path
 from transformers import AutoProcessor, AutoModelForMultimodalLM
 
+MAX_TOKENS = 768
+MAX_CONTEXT_TOKENS = 4096
+
 _model_cache: dict = {}
 
 def _clean_markdown(text: str) -> str:
@@ -12,6 +15,17 @@ def _clean_markdown(text: str) -> str:
     text = re.sub(r'`{1,3}([^`]+)`{1,3}', r'\1', text)
     text = re.sub(r'```\w*', '', text)
     return text.strip()
+
+def _truncate_messages(messages: list, processor) -> list:
+    total = 0
+    truncated = []
+    for msg in reversed(messages):
+        tokens = processor.tokenizer.encode(msg["content"])
+        if total + len(tokens) > MAX_CONTEXT_TOKENS:
+            break
+        truncated.insert(0, msg)
+        total += len(tokens)
+    return truncated or messages[-1:]
 
 def _load_model(model_id: str):
     if model_id in _model_cache:
@@ -26,6 +40,7 @@ def _load_model(model_id: str):
         cache_dir=str(cache_dir),
         dtype=torch.bfloat16,
         device_map="cuda",
+        attn_implementation="sdpa",
     )
 
     _model_cache[model_id] = (processor, model)
@@ -48,6 +63,8 @@ def ask_question(messages: list, model_id: str) -> dict:
             "{% endfor %}<|assistant|>\n"
         )
 
+    messages = _truncate_messages(messages, processor)
+
     inputs = processor.apply_chat_template(
         messages,
         tokenize=True,
@@ -59,7 +76,11 @@ def ask_question(messages: list, model_id: str) -> dict:
     input_len = inputs["input_ids"].shape[-1]
 
     with torch.inference_mode():
-        outputs = model.generate(**inputs, max_new_tokens=512)
+        try:
+            outputs = model.generate(**inputs, max_tokens=MAX_TOKENS)
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            raise RuntimeError("CUDA out of memory. Reduce conversation context and try again.")
     response = processor.decode(outputs[0][input_len:], skip_special_tokens=False)
 
     try:
