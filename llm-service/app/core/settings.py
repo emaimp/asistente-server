@@ -10,5 +10,8 @@ class Settings(BaseSettings):
     default_language: str = "Spanish"
     default_speaker: str = ""
     default_instruct: str = ""
+    system_prompt: str = ""
+    llm_verbose: bool = False
+    llm_quant: str = "none"
 
 settings = Settings()
