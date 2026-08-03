@@ -1,1 +1,1 @@
-from .pipeline import ask_question
+from .llm_service import ask_question

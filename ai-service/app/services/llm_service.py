@@ -1,8 +1,7 @@
-import base64
 import re
 import sys
 import time
-
+import base64
 from app.core import settings
 from app.ai.ollama import generate
 
