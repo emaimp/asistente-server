@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic-settings
+httpx
+qwen-tts
+soundfile
+torch
+openai-whisper==20250625
