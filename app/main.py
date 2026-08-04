@@ -24,4 +24,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(routers.chat.router, prefix="/api/chat", tags=["chat"])
+app.include_router(routers.chat_router, prefix="/api/chat", tags=["chat"])
+app.include_router(routers.tts_router, prefix="/api/tts", tags=["tts"])
+app.include_router(routers.llm_router, prefix="/api/llm", tags=["llm"])
