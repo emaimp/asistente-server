@@ -14,18 +14,22 @@ from app.services.llm_service import ask_question
 from app.services import file_service
 
 
-FILE_ACTION_PROMPT = """You are a file management assistant. When the user asks you to rename or move files, analyze the file content and determine the best action.
+FILE_ACTION_PROMPT = """You are a file management assistant. When the user asks you to rename, move, describe, or answer questions about files, analyze the file content and determine the best action.
 
 Available actions:
 - rename: Change the file name based on its content
 - move: Move the file to a destination folder
 - rename+move: Rename and move the file
+- describe: Generate a description of the file content (for images, describe what you see; for documents, summarize)
+- answer: Answer a specific question about the file content
+- none: No action needed
 
 Respond ONLY with a JSON object (no markdown, no explanation):
 {
-  "action": "rename" | "move" | "rename+move" | "none",
+  "action": "rename" | "move" | "rename+move" | "describe" | "answer" | "none",
   "new_name": "suggested_name.ext" (only for rename actions),
   "dest_folder": "folder/path" (only for move actions),
+  "answer": "description or answer text" (only for describe/answer actions),
   "reason": "Brief explanation of why this name/action was chosen"
 }
 
@@ -119,6 +123,10 @@ async def _process_files(
                         else:
                             file_result["action_taken"] = f"moved to {target}"
 
+                if action in ("describe", "answer"):
+                    file_result["answer"] = analysis.get("answer", "")
+                    file_result["action_taken"] = action
+
                 if action == "none":
                     file_result["status"] = "skipped"
                     file_result["action_taken"] = analysis.get("reason", "No action needed")
@@ -139,7 +147,6 @@ async def _process_files(
 async def process_query(
     files: Optional[List] = None,
     dest_folder: Optional[str] = None,
-    file=None,
     text: Optional[str] = None,
     session_id: Optional[str] = None,
     model: Optional[str] = None,
@@ -152,9 +159,6 @@ async def process_query(
 ) -> Dict[str, Any]:
     """Process a chat query with optional file processing."""
 
-    if file and not stt_active:
-        raise ValueError("Audio received but STT is not active (stt_active=false)")
-
     if return_audio and not tts_active:
         raise ValueError("Audio requested but TTS is not active (tts_active=false)")
 
@@ -165,12 +169,10 @@ async def process_query(
 
     model_id = model or settings.llm_model
 
-    if file:
-        user_input = await transcribe(file)
-    elif text:
+    if text:
         user_input = text
     else:
-        raise ValueError("Missing 'file' (audio), 'text', or 'files'")
+        raise ValueError("Missing 'text' or 'files'")
 
     response = {
         "session_id": str(sid),

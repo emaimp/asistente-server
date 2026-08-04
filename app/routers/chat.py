@@ -8,7 +8,6 @@ router = APIRouter()
 @router.post("/")
 async def chat_endpoint(
     files: Optional[List[UploadFile]] = File(None),
-    file: Optional[UploadFile] = File(None),
     dest_folder: Optional[str] = Form(None),
     text: Optional[str] = Form(None),
     session_id: Optional[str] = Form(None),
@@ -21,14 +20,8 @@ async def chat_endpoint(
     instruct: Optional[str] = Form(None),
 ):
     try:
-        all_files = []
-        if files:
-            all_files.extend(files)
-        if file:
-            all_files.append(file)
-
         return await process_query(
-            files=all_files if all_files else None,
+            files=files,
             dest_folder=dest_folder,
             text=text,
             session_id=session_id,
