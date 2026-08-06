@@ -1,15 +1,9 @@
 import shutil
 import tempfile
-from pathlib import Path
 from typing import Any, Dict, List
 
 from app.agents.agent import _analyze_file
 from app.services import file_service
-
-
-def _is_audio_name(filename: str) -> bool:
-    """Return True if the file name has an audio extension."""
-    return Path(filename).suffix.lower() in file_service.AUDIO_EXTS
 
 
 async def _process_files(

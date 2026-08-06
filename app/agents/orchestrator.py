@@ -2,7 +2,7 @@ import base64
 from typing import Any, Dict, List, Optional
 
 from app.core import settings
-from app.agents.files import _is_audio_name, _process_files
+from app.agents.files import _process_files
 from app.services.session_service import new_session, get_session_messages, save_message
 from app.services.stt_service import transcribe
 from app.services.tts_service import generate as tts_generate
@@ -12,10 +12,10 @@ from app.services.llm_service import ask_question
 async def process_query(
     files: Optional[List] = None,
     message: Optional[str] = None,
+    stt: Optional[Any] = None,
     session_id: Optional[str] = None,
     model: Optional[str] = None,
-    stt_active: bool = False,
-    tts_active: bool = False,
+    tts: bool = False,
     language: Optional[str] = None,
     speaker: Optional[str] = None,
     instruct: Optional[str] = None,
@@ -31,28 +31,19 @@ async def process_query(
     vision_model_id = settings.vision_model or model_id
     user_input = (message or "").strip()
 
-    # STT: audio files become the spoken user message, not files to analyze.
-    voice_inputs: List = []
-    analyze_files: List = files or []
-    if stt_active and analyze_files:
-        voice_inputs = [f for f in analyze_files if _is_audio_name(f.filename or "")]
-        analyze_files = [f for f in analyze_files if not _is_audio_name(f.filename or "")]
-
-    if voice_inputs:
-        transcripts = []
-        for upload_file in voice_inputs:
-            try:
-                transcripts.append(await transcribe(upload_file))
-            except Exception as e:
-                transcripts.append(f"[error al transcribir: {e}]")
-        voice_text = " ".join(t.strip() for t in transcripts if t.strip())
+    # STT: an audio upload in the `stt` field becomes the spoken user message.
+    if stt is not None:
+        try:
+            voice_text = (await transcribe(stt)).strip()
+        except Exception as e:
+            voice_text = f"[error al transcribir: {e}]"
         if voice_text:
             user_input = f"{user_input}\n{voice_text}".strip()
 
     response = {"session_id": str(sid)}
 
-    if analyze_files:
-        file_results = await _process_files(analyze_files, user_input, model_id, vision_model_id)
+    if files and len(files) > 0:
+        file_results = await _process_files(files, user_input, model_id, vision_model_id)
         response["files_processed"] = file_results
 
         lines = []
@@ -66,7 +57,7 @@ async def process_query(
 
     else:
         if not user_input:
-            raise ValueError("Missing 'message' or 'files'")
+            raise ValueError("Missing 'message', 'files' or 'stt'")
 
         await save_message(sid, "user", user_input)
         history = await get_session_messages(sid, settings.max_context_messages)
@@ -79,7 +70,7 @@ async def process_query(
         response["raw_answer"] = raw_answer
         response["message"] = cleaned_answer
 
-    if tts_active and "message" in response:
+    if tts and "message" in response:
         audio_bytes = await tts_generate(response["message"], language, speaker, instruct)
         response["audio_data"] = base64.b64encode(audio_bytes).decode("utf-8")
 

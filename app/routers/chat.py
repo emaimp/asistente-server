@@ -1,6 +1,6 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from typing import List, Optional
-from app.services.chat_service import process_query
+from app.agents import process_query
 
 router = APIRouter()
 
@@ -8,13 +8,11 @@ router = APIRouter()
 @router.post("/")
 async def chat_endpoint(
     files: Optional[List[UploadFile]] = File(None),
-    dest_folder: Optional[str] = Form(None),
-    text: Optional[str] = Form(None),
+    message: Optional[str] = Form(None),
+    stt: Optional[UploadFile] = File(None),
     session_id: Optional[str] = Form(None),
     model: Optional[str] = Form(None),
-    stt_active: bool = Form(False),
-    tts_active: bool = Form(False),
-    return_audio: bool = Form(False),
+    tts: bool = Form(False),
     language: Optional[str] = Form(None),
     speaker: Optional[str] = Form(None),
     instruct: Optional[str] = Form(None),
@@ -22,13 +20,11 @@ async def chat_endpoint(
     try:
         return await process_query(
             files=files,
-            dest_folder=dest_folder,
-            text=text,
+            message=message,
+            stt=stt,
             session_id=session_id,
             model=model,
-            stt_active=stt_active,
-            tts_active=tts_active,
-            return_audio=return_audio,
+            tts=tts,
             language=language,
             speaker=speaker,
             instruct=instruct,
