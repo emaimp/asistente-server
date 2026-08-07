@@ -1,40 +1,53 @@
-import asyncio
-import os
-import shutil
+import mimetypes
 from pathlib import Path
-from typing import Optional
 from PyPDF2 import PdfReader
 from docx import Document
 
 
-async def save_upload(file, dest_dir: str) -> str:
-    """Save an UploadFile to disk and return the path."""
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
+TEXT_EXTS = {".txt", ".csv", ".json", ".xml", ".md", ".py", ".js", ".html", ".css"}
+DOCUMENT_EXTS = {".pdf", ".docx", ".doc"}
+
+_TYPE_BY_EXT = {
+    **{e: "image" for e in IMAGE_EXTS},
+    **{e: "text" for e in TEXT_EXTS},
+    **{e: "document" for e in DOCUMENT_EXTS},
+}
+
+
+def detect_type(file_path: str) -> str:
+    """Detect the file type category: image | text | document | unknown."""
+    return _TYPE_BY_EXT.get(Path(file_path).suffix.lower(), "unknown")
+
+
+async def save_upload(file, dest_dir: str) -> tuple[str, bytes]:
+    """Save an UploadFile to disk and return (path, data)."""
     dest = Path(dest_dir)
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / file.filename
     data = await file.read()
     with open(path, "wb") as f:
         f.write(data)
-    return str(path)
+    return str(path), data
 
 
 def extract_content(file_path: str) -> str:
     """Detect file type and extract readable content."""
-    ext = Path(file_path).suffix.lower()
+    name = Path(file_path).name
+    file_type = detect_type(file_path)
 
-    if ext in (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"):
-        return f"[IMAGE: {Path(file_path).name}]"
+    if file_type == "image":
+        return f"[IMAGE: {name}]"
 
-    if ext == ".pdf":
-        return read_pdf(file_path)
-
-    if ext in (".docx", ".doc"):
+    if file_type == "document":
+        if Path(file_path).suffix.lower() == ".pdf":
+            return read_pdf(file_path)
         return read_docx(file_path)
 
-    if ext in (".txt", ".csv", ".json", ".xml", ".md", ".py", ".js", ".html", ".css"):
+    if file_type == "text":
         return read_text(file_path)
 
-    return f"[FILE: {Path(file_path).name} — type unknown]"
+    return f"[FILE: {name} — type unknown]"
 
 
 def read_text(file_path: str) -> str:
@@ -69,70 +82,11 @@ def read_docx(file_path: str) -> str:
         return f"[Error reading DOCX: {e}]"
 
 
-def analyze_image(file_path: str) -> Optional[str]:
-    """Return the image path for LLM vision analysis."""
-    ext = Path(file_path).suffix.lower()
-    if ext not in (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"):
-        return None
-    return file_path
-
-
-def rename_file(old_path: str, new_name: str) -> str:
-    """Rename a file. Returns the new path."""
-    old = Path(old_path)
-    if not old.exists():
-        raise FileNotFoundError(f"File not found: {old_path}")
-
-    new_path = old.parent / new_name
-    if new_path.exists() and new_path != old:
-        raise FileExistsError(f"File already exists: {new_path}")
-
-    old.rename(new_path)
-    return str(new_path)
-
-
-def move_file(src: str, dest_folder: str) -> str:
-    """Move a file to a destination folder. Returns the new path."""
-    src_path = Path(src)
-    if not src_path.exists():
-        raise FileNotFoundError(f"File not found: {src}")
-
-    dest = Path(dest_folder)
-    if not dest.exists():
-        raise FileNotFoundError(f"Destination folder not found: {dest_folder}")
-
-    dest_path = dest / src_path.name
-    if dest_path.exists():
-        raise FileExistsError(f"File already exists: {dest_path}")
-
-    shutil.move(str(src_path), str(dest_path))
-    return str(dest_path)
-
-
-def validate_path(path: str) -> bool:
-    """Validate that no path traversal exists."""
-    normalized = os.path.normpath(path)
-    return ".." not in normalized.split(os.sep)
-
-
 def get_file_info(file_path: str) -> dict:
-    """Return file metadata."""
+    """Return the file metadata used by the flow."""
     p = Path(file_path)
     stat = p.stat() if p.exists() else None
     return {
-        "name": p.name,
-        "extension": p.suffix.lower(),
         "size_bytes": stat.st_size if stat else 0,
-        "path": str(p),
+        "mime_type": mimetypes.guess_type(str(p))[0] or "application/octet-stream",
     }
-
-
-def get_files_from_upload(files: list, dest_dir: str) -> list:
-    """Save multiple uploaded files and return info for each."""
-    saved = []
-    for file in files:
-        path = asyncio.run(save_upload(file, dest_dir))
-        info = get_file_info(path)
-        info["content"] = extract_content(path)
-        saved.append(info)
-    return saved

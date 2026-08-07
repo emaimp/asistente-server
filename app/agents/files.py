@@ -24,16 +24,12 @@ async def _process_files(
             }
 
             try:
-                saved_path = await file_service.save_upload(upload_file, tmp_dir)
+                saved_path, data = await file_service.save_upload(upload_file, tmp_dir)
                 file_type = file_service.detect_type(saved_path)
                 info = file_service.get_file_info(saved_path)
 
                 content = file_service.extract_content(saved_path)
-                image_bytes = None
-
-                if file_type == "image":
-                    with open(saved_path, "rb") as f:
-                        image_bytes = f.read()
+                image_bytes = data if file_type == "image" else None
 
                 target_model = vision_model_id if file_type == "image" else model_id
                 analysis = await _analyze_file(
