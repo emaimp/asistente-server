@@ -2,31 +2,8 @@ import json
 import re
 from typing import Optional
 
+from app.agents.prompts import ANALYSIS_PROMPTS, FILE_ANALYSIS_PROMPT
 from app.services.llm_service import ask_question
-
-
-AGENT_PROMPT = """You are an assistant that analyzes files (images, documents, text, audio transcriptions) and returns structured JSON so the client app can present the analysis and apply suggested file changes locally (rename/move on the user's device).
-
-For each file you receive its name, type, and either:
-- the extracted text content (for documents/text files),
-- an image attached to the message (for images),
-- a transcription (for audio files).
-
-Respond ONLY with a JSON object (no markdown, no code fences, no explanation):
-{
-  "analysis": "Content analysis in the same language as the user. For images describe what you see; for documents/text summarize the main content; answer the user's instruction about this file.",
-  "suggested_name": "descriptive_name.ext" or null,
-  "suggested_folder": "folder name" or null
-}
-
-Rules for suggested_name:
-- Keep the original file extension exactly.
-- Use a descriptive name based on the content, aligned with the user's request.
-- Example: a PDF about "quarterly sales report 2024" -> "quarterly_sales_report_2024.pdf".
-- If the user did not ask to rename and there is no clearly better name, return null.
-
-Rules for suggested_folder:
-- Return a folder name only if the user asked to move the file or a natural category is evident (e.g. "fotos", "documentos", "facturas"). Otherwise return null."""
 
 
 def _extract_json(text: str) -> Optional[dict]:
@@ -60,8 +37,9 @@ async def _analyze_file(
         f"File name: {file_name}\nFile type: {file_type}\n\n"
         f"File content:\n{content[:4000]}"
     )
+    system_prompt = ANALYSIS_PROMPTS.get(file_type, FILE_ANALYSIS_PROMPT)
     messages = [
-        {"role": "system", "content": AGENT_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
 
