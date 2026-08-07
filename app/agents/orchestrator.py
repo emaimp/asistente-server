@@ -4,8 +4,8 @@ from typing import Any, Dict, List, Optional
 from app.core import settings
 from app.agents.files import _process_files
 from app.services.session_service import new_session, get_session_messages, save_message
-from app.services.stt_service import transcribe
-from app.services.tts_service import generate as tts_generate
+from app.ai.whisper import transcribe
+from app.ai.qwen3 import generate_audio as tts_generate
 from app.services.llm_service import ask_question
 
 

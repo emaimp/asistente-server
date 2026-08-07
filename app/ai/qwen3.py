@@ -16,16 +16,24 @@ async def _get_model():
         )
     return _model
 
-async def generate_audio(text: str, language: str, speaker: str, instruct: str = "") -> bytes:
+async def generate_audio(
+    text: str,
+    language: str | None = None,
+    speaker: str | None = None,
+    instruct: str | None = None,
+) -> bytes:
+    lang = language or settings.default_language
+    spk = speaker or settings.default_speaker
+    inst = instruct if instruct is not None else settings.default_instruct
     model = await _get_model()
     loop = asyncio.get_event_loop()
 
     def _inference():
         wavs, sr = model.generate_custom_voice(
             text=text,
-            language=language,
-            speaker=speaker,
-            instruct=instruct
+            language=lang,
+            speaker=spk,
+            instruct=inst
         )
         audio_np = wavs[0]
 
