@@ -24,13 +24,11 @@ def _clean_markdown(text: str) -> str:
     return text.strip()
 
 
-def _truncate_messages(messages: list) -> list:
-    limit = max(settings.max_context_messages, 1)
-    if len(messages) <= limit:
-        return messages
-
+def _ensure_system_prompt(messages: list) -> list:
     system = [m for m in messages if m.get("role") == "system"]
-    rest = [m for m in messages if m.get("role") != "system"][-(limit - len(system)):]
+    rest = [m for m in messages if m.get("role") != "system"]
+    if not system and settings.system_prompt:
+        system = [{"role": "system", "content": settings.system_prompt}]
     return system + rest
 
 
@@ -70,10 +68,7 @@ async def ask_question(
 ) -> dict:
     messages = [dict(m) for m in messages]
 
-    if not any(m["role"] == "system" for m in messages) and settings.system_prompt:
-        messages.insert(0, {"role": "system", "content": settings.system_prompt})
-
-    messages = _truncate_messages(messages)
+    messages = _ensure_system_prompt(messages)
     messages = _attach_images(messages, images)
 
     model = model_id or settings.llm_model

@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     # Ollama / LLM
     ollama_host: str = "http://localhost:11434"
     llm_model: str = ""
+    vision_model: str = ""
     num_predict: int = 768
+    num_ctx: int = 8192
     temperature: float = 0.7
     think: bool = False
     system_prompt: str = ""

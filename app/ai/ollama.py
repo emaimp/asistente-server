@@ -17,6 +17,7 @@ async def generate(
         "options": {
             "num_predict": num_predict if num_predict is not None else settings.num_predict,
             "temperature": settings.temperature,
+            "num_ctx": settings.num_ctx,
         },
     }
 
