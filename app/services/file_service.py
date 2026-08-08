@@ -2,17 +2,24 @@ import mimetypes
 from pathlib import Path
 from PyPDF2 import PdfReader
 from docx import Document
+from openpyxl import load_workbook
 
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
 TEXT_EXTS = {".txt", ".csv", ".json", ".xml", ".md", ".py", ".js", ".html", ".css"}
 DOCUMENT_EXTS = {".pdf", ".docx", ".doc"}
+SPREADSHEET_EXTS = {".xlsx", ".xlsm"}
 
 _TYPE_BY_EXT = {
     **{e: "image" for e in IMAGE_EXTS},
     **{e: "text" for e in TEXT_EXTS},
     **{e: "document" for e in DOCUMENT_EXTS},
+    **{e: "spreadsheet" for e in SPREADSHEET_EXTS},
 }
+
+MAX_SPREADSHEET_ROWS = 100
+MAX_SPREADSHEET_COLS = 15
+MAX_SPREADSHEET_CHARS = 4000
 
 
 def detect_type(file_path: str) -> str:
@@ -43,6 +50,9 @@ def extract_content(file_path: str) -> str:
         if Path(file_path).suffix.lower() == ".pdf":
             return read_pdf(file_path)
         return read_docx(file_path)
+
+    if file_type == "spreadsheet":
+        return read_xlsx(file_path)
 
     if file_type == "text":
         return read_text(file_path)
@@ -80,6 +90,54 @@ def read_docx(file_path: str) -> str:
         return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     except Exception as e:
         return f"[Error reading DOCX: {e}]"
+
+
+def _fmt_cell(value) -> str:
+    """Format a cell value for display in a markdown table."""
+    if value is None:
+        return ""
+    text = str(value).replace("\n", " ").replace("|", "/").strip()
+    return text[:50]
+
+
+def read_xlsx(file_path: str) -> str:
+    """Convert the first rows of each sheet in an XLSX file to markdown tables."""
+    try:
+        wb = load_workbook(file_path, read_only=True, data_only=True)
+    except Exception as e:
+        return f"[Error reading spreadsheet: {e}]"
+
+    parts = []
+    for ws in wb.worksheets:
+        rows = []
+        for i, row in enumerate(ws.iter_rows(max_row=MAX_SPREADSHEET_ROWS)):
+            values = [_fmt_cell(c.value) for c in row[:MAX_SPREADSHEET_COLS]]
+            if not any(values):
+                continue
+            rows.append(values)
+
+        if not rows:
+            continue
+
+        total_rows = ws.max_row if ws.max_row is not None else len(rows)
+        parts.append(f"### Hoja: {ws.title} (primeras {len(rows)} filas de {total_rows})")
+        parts.append("")
+        header = rows[0]
+        parts.append("| " + " | ".join(header if any(header) else [""]) + " |")
+        parts.append("|" + "|".join(["---"] * len(header)) + "|")
+        for data_row in rows[1:]:
+            parts.append("| " + " | ".join(data_row) + " |")
+        parts.append("")
+
+    wb.close()
+
+    if not parts:
+        return "[Spreadsheet: no data extracted]"
+
+    text = "\n".join(parts).strip()
+    if len(text) > MAX_SPREADSHEET_CHARS:
+        text = text[:MAX_SPREADSHEET_CHARS] + "\n[... truncado]"
+    return text
 
 
 def get_file_info(file_path: str) -> dict:
