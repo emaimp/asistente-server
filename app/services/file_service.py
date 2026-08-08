@@ -17,6 +17,11 @@ _TYPE_BY_EXT = {
     **{e: "spreadsheet" for e in SPREADSHEET_EXTS},
 }
 
+MAX_PAGES = 10
+MAX_PAGE_CHARS = 3500
+MAX_DOCUMENT_CHARS = MAX_PAGES * MAX_PAGE_CHARS
+MAX_TEXT_CHARS = MAX_DOCUMENT_CHARS
+
 MAX_SPREADSHEET_ROWS = 100
 MAX_SPREADSHEET_COLS = 15
 MAX_SPREADSHEET_CHARS = 4000
@@ -61,10 +66,13 @@ def extract_content(file_path: str) -> str:
 
 
 def read_text(file_path: str) -> str:
-    """Read a plain text file."""
+    """Read a plain text file, capped at MAX_TEXT_CHARS."""
     try:
         with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-            return f.read()
+            text = f.read()
+        if len(text) > MAX_TEXT_CHARS:
+            text = text[:MAX_TEXT_CHARS] + "\n[... truncado]"
+        return text
     except Exception as e:
         return f"[Error reading text: {e}]"
 
@@ -74,7 +82,7 @@ def read_pdf(file_path: str) -> str:
     try:
         reader = PdfReader(file_path)
         text_parts = []
-        for page in reader.pages[:10]:
+        for page in reader.pages[:MAX_PAGES]:
             text = page.extract_text()
             if text:
                 text_parts.append(text)
@@ -84,10 +92,25 @@ def read_pdf(file_path: str) -> str:
 
 
 def read_docx(file_path: str) -> str:
-    """Extract text from a DOCX file."""
+    """Extract text from a DOCX file, capped at MAX_DOCUMENT_CHARS."""
     try:
         doc = Document(file_path)
-        return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+        parts = []
+        total = 0
+        truncated = False
+        for p in doc.paragraphs:
+            text = p.text.strip()
+            if not text:
+                continue
+            total += len(text) + 1
+            if total > MAX_DOCUMENT_CHARS:
+                truncated = True
+                break
+            parts.append(text)
+        result = "\n".join(parts)
+        if truncated:
+            result += "\n[... truncado]"
+        return result
     except Exception as e:
         return f"[Error reading DOCX: {e}]"
 
