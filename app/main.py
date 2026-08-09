@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.db import init_db
+from app.ai.ollama import close_client
 from app.routers import tts_router, llm_router, chat_router
 
 @asynccontextmanager
@@ -9,6 +10,7 @@ async def lifespan(app: FastAPI):
     await init_db()
     print("AI Service started.")
     yield
+    await close_client()
 
 app = FastAPI(title="AI Service", lifespan=lifespan)
 

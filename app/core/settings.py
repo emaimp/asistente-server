@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     num_ctx: int = 8192
     temperature: float = 0.7
     think: bool = False
+    stream: bool = False
     system_prompt: str = ""
     llm_verbose: bool = False
     max_context_messages: int = 20

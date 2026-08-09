@@ -1,9 +1,8 @@
 import re
 import sys
 import time
-import base64
 from app.core import settings
-from app.ai.ollama import generate
+from app.ai.ollama import chat
 
 
 def _log(message: str) -> None:
@@ -32,26 +31,13 @@ def _ensure_system_prompt(messages: list) -> list:
     return system + rest
 
 
-def _attach_images(messages: list, images: list) -> list:
-    if not images or not messages:
-        return messages
-
-    encoded = [
-        base64.b64encode(img).decode("utf-8") if isinstance(img, bytes) else img
-        for img in images
-    ]
-    last = messages[-1]
-    messages[-1] = {**last, "images": encoded}
-    return messages
-
-
 def _format_response(data: dict, default_model: str = "") -> dict:
     message = data.get("message", {})
     raw = message.get("content", "")
     return {
         "raw": raw,
         "cleaned": _clean_markdown(raw),
-        "reasoning": message.get("reasoning"),
+        "thinking": message.get("thinking") or message.get("reasoning"),
         "model": data.get("model", default_model),
         "eval_count": data.get("eval_count", 0),
         "eval_duration_s": round(data.get("eval_duration", 0) / 1e9, 3),
@@ -69,11 +55,16 @@ async def ask_question(
     messages = [dict(m) for m in messages]
 
     messages = _ensure_system_prompt(messages)
-    messages = _attach_images(messages, images)
 
     model = model_id or settings.llm_model
     start = time.time()
-    data = await generate(messages, model=model, num_predict=num_predict, think=think)
+    data = await chat(
+        messages,
+        model=model,
+        num_predict=num_predict,
+        think=think,
+        images=images,
+    )
 
     response = _format_response(data, default_model=model)
 
